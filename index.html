@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I am this number · mridulmerges</title>
+<meta name="description" content="Point your camera at your face and watch it turn into pixels, then 128 numbers, then one giant number. Then lock it with RSA and with post-quantum ML-KEM. Runs entirely in your browser.">
+<meta property="og:title" content="Hi, I'm ___. I am this number.">
+<meta property="og:description" content="Your face → pixels → 128 numbers → one number. Then lock it like it's 1977 (RSA) and like it's 2030 (ML-KEM). Nothing leaves your phone.">
+<meta property="og:image" content="https://number.mridulmerges.ca/og.png">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+<header class="hero">
+  <p class="kicker">a mini project by <a href="https://mridulmerges.ca/?src=number">@mridulmerges</a></p>
+  <h1>Hi, I'm <input id="name" class="name" placeholder="you" maxlength="18" autocomplete="off" spellcheck="false" aria-label="Your first name">.<br>I am <span class="this">this number.</span></h1>
+  <p class="lede">Computers can't see faces. They see numbers. Point your camera at yourself and watch your face become <b>921,600 numbers</b>, then <b>128</b>, then <b>one</b>. Then we lock that number two ways: the way the internet has since 1977, and the way it has to after quantum computers.</p>
+  <p class="private"><span class="dot"></span>Runs 100% in your browser. Your face never leaves this device. Nothing is saved.</p>
+  <div class="actions">
+    <button id="start" class="btn primary">Turn on camera</button>
+    <label class="btn ghost" for="file">or use a photo<input id="file" type="file" accept="image/*" hidden></label>
+  </div>
+  <p id="status" class="status" aria-live="polite"></p>
+</header>
+
+<section id="s-cam" class="step hidden">
+  <div class="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="stage-hint" id="hint">Looking for a face…</div>
+  </div>
+  <div class="actions center">
+    <button id="snap" class="btn primary" disabled>Snap</button>
+  </div>
+</section>
+
+<section id="s-pixels" class="step hidden">
+  <div class="num">01</div>
+  <h2>Your face is <span class="hl" id="px-count">921,600</span> numbers</h2>
+  <p>A photo is a grid of dots. Every dot is three numbers from 0 to 255: how much red, green and blue. That's all a camera ever hands a computer. Tap a square to see its numbers.</p>
+  <div class="pixel-row">
+    <canvas id="mosaic" width="320" height="320" aria-label="Your face as a 32 by 32 grid of pixels"></canvas>
+    <div class="pixel-read">
+      <div class="swatch" id="swatch"></div>
+      <div class="rgb mono" id="rgb">R 0 · G 0 · B 0</div>
+      <pre class="stream mono" id="stream"></pre>
+    </div>
+  </div>
+  <p class="aside">Problem: change the lighting and almost every one of these numbers changes. Same you, different numbers. Useless for "is this the same person?"</p>
+</section>
+
+<section id="s-embed" class="step hidden">
+  <div class="num">02</div>
+  <h2>Squeezed down to <span class="hl">128</span> numbers</h2>
+  <p>A neural network that has looked at millions of faces squeezes those 921,600 numbers into 128 that describe <i>your face</i>, not the lighting: the gap between your eyes, your jawline, your nose. Think of it as a spot on a map with 128 directions. Similar faces land close together.</p>
+  <div class="bars" id="bars" aria-label="Your 128-number face embedding"></div>
+  <details class="raw"><summary>Show all 128 numbers</summary><pre class="mono" id="vec"></pre></details>
+  <div class="compare" id="compare">
+    <p><b>Try it:</b> turn your head a little, smile, change the light, and snap again.</p>
+    <button id="snap2" class="btn">Snap again</button>
+    <div id="dist" class="dist hidden">
+      <div class="meter"><div class="meter-fill" id="meter-fill"></div><div class="meter-line"></div></div>
+      <div class="meter-legend mono"><span>0 = identical</span><span>0.6 = different person</span></div>
+      <p id="dist-text"></p>
+    </div>
+  </div>
+  <div class="callout">
+    <h3>This is how AIs talk to each other</h3>
+    <p>When one AI hands something to another, it usually doesn't pass words or pixels. It passes a list of numbers like this one, called an <b>embedding</b>. Your photo search finding "dog" pictures, ChatGPT-style apps looking up the right document, a vision model describing an image to a language model: under the hood it's lists of numbers, compared by how close they are.</p>
+  </div>
+</section>
+
+<section id="s-hash" class="step hidden">
+  <div class="num">03</div>
+  <h2>Now crush it into <span class="hl">one</span> number</h2>
+  <p>Run those 128 numbers through <b>SHA-256</b>, the same fingerprint function behind passwords and Bitcoin, and you get one number, up to 78 digits long. Same 128 numbers in, same number out, every time.</p>
+  <div class="iam">
+    <p class="iam-line">Hi, I'm <span class="iam-name" id="iam-name">you</span>. I am</p>
+    <p class="big mono" id="bignum"></p>
+    <p class="hex mono" id="hex"></p>
+    <button id="copy" class="btn small">Copy my number</button>
+  </div>
+  <div class="twohash hidden" id="twohash">
+    <p><b>Your second snap</b> was still you (close embedding), but its number is:</p>
+    <p class="big2 mono" id="bignum2"></p>
+    <p id="bitdiff" class="aside"></p>
+  </div>
+  <div class="vs">
+    <div><h3>Embedding</h3><p>Small change in → small change out. Great for "find similar". That's AI.</p></div>
+    <div><h3>Hash</h3><p>Small change in → totally different out. Great for "prove it's exactly this". That's security.</p></div>
+  </div>
+  <p class="aside">That's also why your face makes a terrible password: the hash changes every snap, and your face isn't secret anyway. It's on your LinkedIn.</p>
+</section>
+
+<section id="s-lock" class="step hidden">
+  <div class="num">04</div>
+  <h2>Lock your number</h2>
+  <p>Say you want to send your number to a friend so only they can read it. The internet does this billions of times a day. Here are the two ways, running for real in your browser.</p>
+
+  <div class="lock">
+    <div class="lock-head"><h3>RSA-2048</h3><span class="tag old">since 1977</span></div>
+    <p>Your friend picks two huge secret prime numbers and publishes what you get when you multiply them. Multiplying is instant. Going backwards (finding the two primes) would take normal computers longer than the age of the universe.</p>
+    <p class="mini-label">Your friend's public number (<span id="rsa-digits">617</span> digits):</p>
+    <pre class="mono key" id="rsa-n"></pre>
+    <p class="mini-label">Your number, locked:</p>
+    <pre class="mono key" id="rsa-ct"></pre>
+    <p class="stat mono" id="rsa-stat"></p>
+    <p class="warn"><b>The catch:</b> a big enough quantum computer running Shor's algorithm finds those two primes fast. Nobody has one yet. But people can save locked traffic today and unlock it later. That's called <i>harvest now, decrypt later</i>.</p>
+  </div>
+
+  <div class="lock">
+    <div class="lock-head"><h3>ML-KEM-768</h3><span class="tag new">post-quantum</span></div>
+    <p>Instead of primes, this one hides a secret inside a giant grid of numbers with a little random noise added on purpose. Picture finding the exact point you started from in a 768-direction maze where every step was nudged slightly. No known trick, quantum or not, makes that fast.</p>
+    <p class="mini-label">Your friend's public key (first bytes of 1,184):</p>
+    <pre class="mono key" id="kem-pk"></pre>
+    <p class="mini-label">Your number, locked:</p>
+    <pre class="mono key" id="kem-ct"></pre>
+    <p class="stat mono" id="kem-stat"></p>
+    <p class="good"><b>Already happening:</b> Chrome, Firefox and Safari already mix ML-KEM into the HTTPS handshake (it's called X25519MLKEM768), so you've probably used it today. NIST's final plan (Oct 2026) deprecates RSA after 2030 and disallows it after 2035.</p>
+  </div>
+
+  <div class="tradeoff">
+    <h3>The trade-off</h3>
+    <div class="cmp mono" id="cmp"></div>
+    <p>Post-quantum keys and locked messages are about 4 to 5 times bigger, so every handshake carries more bytes. But making a key is much faster than RSA. The cost is size, not speed.</p>
+  </div>
+</section>
+
+<section id="s-end" class="step hidden">
+  <div class="recap">
+    <p><span class="mono">921,600</span> numbers <span class="arr">→</span> <span class="mono">128</span> numbers <span class="arr">→</span> <span class="mono">1</span> number <span class="arr">→</span> locked.</p>
+  </div>
+  <div class="actions center">
+    <button id="again" class="btn">Start over</button>
+  </div>
+</section>
+
+<footer>
+  <p>Built by <a href="https://mridulmerges.ca/?src=number">Mridul</a> · <a href="https://github.com/mridulsharma2002/i-am-this-number">code on GitHub</a></p>
+  <p class="fine">A learning toy, not a security product or a face ID system. Face model: the 128-number ResNet face model from dlib, via face-api (MIT). Crypto: your browser's built-in Web Crypto (RSA-OAEP) and noble-post-quantum (ML-KEM, FIPS 203). No analytics, no uploads, no storage.</p>
+</footer>
+
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

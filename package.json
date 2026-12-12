@@ -1,0 +1,17 @@
+{
+  "name": "i-am-this-number",
+  "version": "1.0.0",
+  "description": "Your face becomes pixels, then 128 numbers, then one number. Then lock it with RSA and post-quantum ML-KEM. All in the browser.",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "npm run build && npx -y serve dist"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@noble/post-quantum": "^0.8.0",
+    "@vladmandic/face-api": "^1.7.15",
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "type": "module"
+}
