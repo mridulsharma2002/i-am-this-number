@@ -66,7 +66,7 @@ async function loop() {
   const ctx = overlay.getContext('2d');
   while (stream && looping) {
     if (video.readyState >= 2) {
-      overlay.width = video.videoWidth; overlay.height = video.videoHeight;
+      if (overlay.width !== video.videoWidth || overlay.height !== video.videoHeight) { overlay.width = video.videoWidth; overlay.height = video.videoHeight; }
       const det = await faceapi.detectSingleFace(video, detOpts());
       ctx.clearRect(0, 0, overlay.width, overlay.height);
       if (det) { lastBox = det.box; drawBox(ctx, det.box); $('hint').textContent = 'Face found. Hit Snap.'; $('snap').disabled = false; }
@@ -131,7 +131,13 @@ async function process(canvas, which) {
   const btn = which === 1 ? $('snap') : $('snap2');
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Reading face…';
   try {
-    const res = await faceapi.detectSingleFace(canvas, detOpts()).withFaceLandmarks(true).withFaceDescriptor();
+    let res = await faceapi.detectSingleFace(canvas, detOpts()).withFaceLandmarks(true).withFaceDescriptor();
+    // camera frames: if this exact frame missed (blink, motion blur), try a couple more
+    for (let i = 0; !res && stream && !stage.classList.contains('nomirror') && i < 3; i++) {
+      await sleep(120);
+      canvas = grabFrame();
+      res = await faceapi.detectSingleFace(canvas, detOpts()).withFaceLandmarks(true).withFaceDescriptor();
+    }
     if (!res) { alertHint('No face found. Face the camera with good light and try again.'); return; }
     const descriptor = res.descriptor;
     const hashBytes = new Uint8Array(await crypto.subtle.digest('SHA-256', descriptor.buffer.slice(0)));
@@ -179,13 +185,14 @@ function show(id) { $(id).classList.remove('hidden'); }
 // ---------- 01 pixels ----------
 function renderPixels(canvas, box) {
   $('px-count').textContent = fmt(canvas.width * canvas.height * 3);
-  const pad = 0.35;
-  const side = Math.max(box.width, box.height) * (1 + pad);
+  const pad = 0.3;
+  const side = Math.min(canvas.width, canvas.height, Math.max(box.width, box.height) * (1 + pad));
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-  const sx = Math.max(0, cx - side / 2), sy = Math.max(0, cy - side / 2);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const sx = clamp(cx - side / 2, 0, canvas.width - side), sy = clamp(cy - side / 2, 0, canvas.height - side);
   const N = 32;
   const small = document.createElement('canvas'); small.width = small.height = N;
-  const sctx = small.getContext('2d');
+  const sctx = small.getContext('2d', { willReadFrequently: true });
   if (mirrored && !stage.classList.contains('nomirror')) { sctx.translate(N, 0); sctx.scale(-1, 1); }
   sctx.drawImage(canvas, sx, sy, side, side, 0, 0, N, N);
   const data = sctx.getImageData(0, 0, N, N).data;
